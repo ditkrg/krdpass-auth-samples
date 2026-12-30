@@ -82,6 +82,19 @@ test('keeps a pending capture when a bare request hits the callback path', async
   }
 });
 
+test('a HEAD request does not use up the captured code', async () => {
+  const fixture = await startCatcher();
+  try {
+    await fetch(`${fixture.baseUrl}${CALLBACK_PATH}?code=keep-me&state=${state}`);
+    await fetch(`${fixture.baseUrl}${LAST_CALLBACK_PATH}`, { method: 'HEAD' });
+
+    const captured = await (await fetch(`${fixture.baseUrl}${LAST_CALLBACK_PATH}`)).json();
+    assert.equal(captured.code, 'keep-me');
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('keeps the captured code out of caches and rejects other methods', async () => {
   const fixture = await startCatcher();
   try {

@@ -204,8 +204,7 @@ export async function refreshTokens({ refreshToken, scope, authServerUrl }, http
       client_secret: CLIENT_SECRET,
       refresh_token: refreshToken,
       // `undefined` means the caller sent no scope, so the parameter is omitted per RFC
-      // 6749. An empty string is a real value here: it is what a request narrowed to
-      // nothing produces, and CAS has to see it to reject it.
+      // 6749.
       ...(scope !== undefined ? { scope } : {}),
     })
   );
@@ -243,7 +242,7 @@ const getOidcMetadata = async (authServerUrl, httpClient, metadataCache) => {
   const issuer = new URL(data.issuer);
   const jwks = new URL(data.jwks_uri);
   const expected = new URL(authServerUrl);
-  if (issuer.protocol !== 'https:' || jwks.protocol !== 'https:' || issuer.origin !== expected.origin || jwks.origin !== expected.origin) {
+  if (issuer.protocol !== 'https:' || jwks.protocol !== 'https:' || data.issuer !== authServerUrl || jwks.origin !== expected.origin) {
     throw new Error('CAS OIDC discovery endpoints are not trusted for the selected environment');
   }
 
@@ -277,25 +276,38 @@ const importJwksKeys = async (jwksUri, httpClient) => {
 
 // One JWKS fetch per TTL rather than one per token exchange, and the imported
 // KeyObject is cached so the same JWK is not re-parsed on every sign-in.
+const fetchKeySet = async (jwksUri, httpClient, keyCache) => {
+  const entry = {
+    keys: await importJwksKeys(jwksUri, httpClient),
+    fetchedAt: Date.now(),
+  };
+  keyCache?.set(jwksUri, entry);
+  return entry;
+};
+
+const getKeySet = async (jwksUri, httpClient, keyCache) => {
+  const entry = keyCache?.get(jwksUri);
+  if (entry && Date.now() - entry.fetchedAt < JWKS_CACHE_TTL_MS) return entry;
+  return fetchKeySet(jwksUri, httpClient, keyCache);
+};
+
+/**
+ * Load what verifyIdToken needs into the caches. Call it before spending a
+ * refresh token, so an unreachable JWKS fails while the caller can still retry.
+ */
+export async function loadVerificationKeys(authServerUrl, httpClient = casHttp, caches) {
+  const metadata = await getOidcMetadata(authServerUrl, httpClient, caches.metadata);
+  await getKeySet(metadata.jwksUri, httpClient, caches.signingKeys);
+}
+
 const getSigningKey = async (jwksUri, keyId, httpClient, keyCache) => {
   if (!keyId) throw new Error('ID token is missing a key id');
 
-  const refresh = async () => {
-    const entry = {
-      keys: await importJwksKeys(jwksUri, httpClient),
-      fetchedAt: Date.now(),
-    };
-    keyCache?.set(jwksUri, entry);
-    return entry;
-  };
-
-  let entry = keyCache?.get(jwksUri);
-  if (!entry || Date.now() - entry.fetchedAt >= JWKS_CACHE_TTL_MS) {
-    entry = await refresh();
-  } else if (!entry.keys.has(keyId) && Date.now() - entry.fetchedAt >= JWKS_REFETCH_COOLDOWN_MS) {
+  let entry = await getKeySet(jwksUri, httpClient, keyCache);
+  if (!entry.keys.has(keyId) && Date.now() - entry.fetchedAt >= JWKS_REFETCH_COOLDOWN_MS) {
     // An unknown kid against a fresh cache is what an early key rotation looks
     // like; the cooldown keeps this to one refetch rather than one per kid.
-    entry = await refresh();
+    entry = await fetchKeySet(jwksUri, httpClient, keyCache);
   }
 
   const signingKey = entry.keys.get(keyId);

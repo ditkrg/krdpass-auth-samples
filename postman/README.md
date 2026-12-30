@@ -18,7 +18,8 @@ device only matters once you want to use the launch URL step 2 produces.
 What you do need is the server running, and that is the part a `clientId` alone will not
 buy you. This server is the confidential half of the flow: it signs the authorization
 request with an RSA key and authenticates to CAS with a client secret. It refuses to start
-without `CLIENT_ID`, `CLIENT_SECRET`, `RSA_PRIVATE_KEY` and `ALLOWED_REDIRECT_HOSTS`.
+without `CLIENT_ID`, `CLIENT_SECRET`, `RSA_PRIVATE_KEY`, `KRD_ENVIRONMENT` and
+`ALLOWED_REDIRECT_HOSTS`.
 
 So there are two versions of this.
 

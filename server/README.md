@@ -53,6 +53,7 @@ cp .env.example .env
 | `CLIENT_ID` | Yes | OAuth client ID issued during onboarding |
 | `CLIENT_SECRET` | Yes | OAuth client secret issued during onboarding |
 | `RSA_PRIVATE_KEY` | Yes | Full PEM private key, escaped with `\\n` in `.env`. Must be the key inside the X.509 certificate registered at onboarding |
+| `KRD_ENVIRONMENT` | Yes | `development` or `production`. The server talks to this environment only, and a request naming the other one gets a 400 |
 | `ALLOWED_REDIRECT_HOSTS` | Yes | Comma-separated host allowlist for `redirectUri` (e.g. `auth.myapp.gov.krd`). The server refuses to start without it, and an unlisted host is rejected at `/oauth/par`. `.env.example` ships a placeholder so a fresh clone starts; replace it with your registered redirect host. When using `scripts/sync-secrets.sh`, the `REDIRECT_URI` host is auto-appended. |
 | `HOST` | No | Bind host, defaults to `127.0.0.1` |
 | `PORT` | No | Server port, defaults to `3000` |
@@ -159,7 +160,7 @@ Configure it on its own command line, for example `CATCHER_PORT=3001 npm run cat
 ```
 
 The JSON route hands a capture out **once**. A second read answers
-`{ "pending": true }`, as does a capture older than `AUTH_TRANSACTION_TTL_MS`.
+`{ "pending": true }`, as does a capture older than `CATCHER_TTL_MS`.
 That is deliberate: a leftover code from an abandoned attempt must not be
 exchanged by accident. Loading the page does not consume the capture.
 

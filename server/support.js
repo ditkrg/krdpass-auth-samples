@@ -31,6 +31,11 @@ export const CANONICAL_ENV_BY_ALIAS = Object.freeze({
   development: 'development',
   dev: 'development',
 });
+// Set on the server, never taken from a request: a production deployment must not
+// be steerable to the development issuer, which signs tokens for test identities.
+export const KRD_ENVIRONMENT = CANONICAL_ENV_BY_ALIAS[
+  (process.env.KRD_ENVIRONMENT || '').trim().toLowerCase()
+];
 export const PKCE_CODE_CHALLENGE_REGEX = /^[A-Za-z0-9_-]{43,128}$/;
 export const PKCE_CODE_VERIFIER_REGEX = /^[A-Za-z0-9._~-]{43,128}$/;
 export const MAX_SCOPE_LENGTH = 512;

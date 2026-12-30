@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pass.krd/schemas/bff-par-request.schema.json",
   "title": "KRDPass sample BFF PAR request",
-  "description": "Public mobile-client request to POST /oauth/par. The BFF signs and pushes the authorization request to CAS and returns a request_uri. codeChallengeMethod, state and nonce are optional: the server defaults codeChallengeMethod to S256 and generates state or nonce when omitted. environment matching is case-insensitive.",
+  "description": "Public mobile-client request to POST /oauth/par. The BFF signs and pushes the authorization request to CAS and returns a request_uri. codeChallengeMethod, state and nonce are optional: the server defaults codeChallengeMethod to S256 and generates state or nonce when omitted. environment matching is case-insensitive, and it must name the environment the server is configured for.",
   "type": "object",
   "additionalProperties": false,
   "required": [

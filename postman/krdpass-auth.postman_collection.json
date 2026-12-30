@@ -86,8 +86,6 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "});",
-                  "",
                   "pm.test('PAR returned 200', function () {",
                   "    pm.response.to.have.status(200);",
                   "});",
