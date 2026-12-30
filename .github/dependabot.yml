@@ -38,14 +38,17 @@ updates:
         update-types: ["minor", "patch"]
     # Expo and React Native fix these versions together; the framework upgrade moves them by hand.
     ignore:
+      # Dependabot reads the git tag wrongly and proposes going back a release.
+      - dependency-name: "krdpass-auth-react-native"
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "expo*"
       - dependency-name: "react"
       - dependency-name: "react-test-renderer"
       - dependency-name: "react-native"
       - dependency-name: "react-native-safe-area-context"
+      - dependency-name: "react-native-svg"
       - dependency-name: "@react-native/*"
-      - dependency-name: "eslint"
-        versions: [">=10.0.0"]
   - package-ecosystem: "npm"
     directory: "/react-native-bare"
     schedule:
@@ -57,14 +60,17 @@ updates:
         update-types: ["minor", "patch"]
     # Expo and React Native fix these versions together; the framework upgrade moves them by hand.
     ignore:
+      # Dependabot reads the git tag wrongly and proposes going back a release.
+      - dependency-name: "krdpass-auth-react-native"
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "expo*"
       - dependency-name: "react"
       - dependency-name: "react-test-renderer"
       - dependency-name: "react-native"
       - dependency-name: "react-native-safe-area-context"
+      - dependency-name: "react-native-svg"
       - dependency-name: "@react-native/*"
-      - dependency-name: "eslint"
-        versions: [">=10.0.0"]
   - package-ecosystem: "npm"
     directory: "/server"
     schedule:
