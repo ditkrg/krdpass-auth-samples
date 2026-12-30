@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@react-native-vector-icons/material-icons": "13.1.2",
+    "@react-native-vector-icons/material-icons": "13.1.5",
     "krdpass-auth-react-native": "git+https://github.com/ditkrg/krdpass-auth-sdk-react-native.git#v1.6.1",
     "react": "19.2.3",
     "react-native": "0.86.3",
