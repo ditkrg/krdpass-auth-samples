@@ -137,7 +137,7 @@ export const createCallbackCatcher = () => {
     }
 
     const payload = { pending: false, ...captured };
-    captured = undefined;
+    if (req.method !== 'HEAD') captured = undefined;
     return sendJson(res, 200, payload);
   };
 

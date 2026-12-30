@@ -1,12 +1,16 @@
 source 'https://rubygems.org'
 
-# Active Support's supported security-fix line requires Ruby 3.1 or newer.
-ruby ">= 3.1.0"
+# Active Support 8.0 needs Ruby 3.2 or newer.
+ruby ">= 3.2.0"
 
 # Xcode 16 and newer require the matching CocoaPods/xcodeproj pair.
-gem 'cocoapods', '1.16.2'
-gem 'activesupport', '>= 7.2.3.1', '< 8'
-gem 'xcodeproj', '1.27.0'
+gem 'cocoapods', '1.17.0'
+# Released cocoapods-core caps Active Support below 8, and the fix for
+# GHSA-8474-xrp6-wh69 exists only from 8.0.5.2. Upstream has raised the cap:
+# https://github.com/CocoaPods/Core/pull/790. Drop this line once it is released.
+gem 'cocoapods-core', git: 'https://github.com/CocoaPods/Core.git', ref: '192be1ad00bc6b5744183bbea4cd4d71e87a8c5b'
+gem 'activesupport', '~> 8.0.5', '>= 8.0.5.2'
+gem 'xcodeproj', '>= 1.28.1', '< 2'
 gem 'concurrent-ruby', '>= 1.3.7'
 
 # Ruby 3.4.0 has removed some libraries from the standard library.

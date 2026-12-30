@@ -37,7 +37,7 @@ break the build when raised.
 | `flutter/android/settings.gradle.kts` | Kotlin 2.4.10, **must be declared** | AGP 9 bundles Kotlin 2.2.10, which is below Flutter's 2.2.20 minimum. Omit `org.jetbrains.kotlin.android` and current Flutter fails the Android build. Same pin lives in the Flutter SDK's `example/android/settings.gradle.kts`. |
 | `flutter/android/app/build.gradle.kts` | AGP id written `com.android.applic\u0061tion` | Flutter 3.44 scans this block as text and injects legacy KGP when it sees the literal `com.android.application`, which undoes the pin above. Same escape belongs in the Flutter SDK example. |
 | `react-native/android`, `react-native-bare/android` | Gradle **9.3.1**, not 9.6.1 | **Load-bearing.** Gradle 9.6.1 ships kotlin-stdlib 2.3.x, whose metadata React Native's own Gradle plugin (compiled with Kotlin 2.1.0) cannot read. Raising this fails `:gradle-plugin:settings-plugin:compileKotlin`. Follows React Native's toolchain, not Gradle's latest. |
-| everything else | Gradle 9.6.1 | Current release. |
+| everything else | Gradle 9.7.1 | Current release. |
 
 ## Configure
 
@@ -58,15 +58,13 @@ if you pass `--patch-tracked`; if you do, check `git status` before committing.
 cd android            && ./gradlew :app:assembleDebug
 cd ios                && xcodebuild -project demo-krdpass-auth.xcodeproj -scheme demo-krdpass-auth -destination 'generic/platform=iOS Simulator' build
 cd flutter            && flutter pub get && flutter analyze
-cd react-native       && npm ci && npm run lint && npm run typecheck && npm test
-cd react-native-bare  && npm ci && npm run lint && npm run typecheck && npm test
+cd react-native       && npm install && npm run lint && npm run typecheck && npm test
+cd react-native-bare  && npm install && npm run lint && npm run typecheck && npm test
 cd server             && npm ci && npm test && npm start
 ```
 
-The two React Native samples ship no `package-lock.json` between releases, and the bare
-sample ships no `ios/Podfile.lock`. Both resolve the SDK from a git tag, so a lock is only
-truthful once that tag exists; they are regenerated and committed as part of tagging. Until
-then use `npm install` and `bundle exec pod install` rather than `npm ci`.
+The two React Native samples commit no `package-lock.json`, and the bare sample commits no
+`ios/Podfile.lock`, so use `npm install` and `bundle exec pod install` rather than `npm ci`.
 
 The sample apps' refresh and revoke flows need `DEMO_UNAUTHENTICATED_TOKEN_ROUTES=true` in
 `server/.env` (off by default; see [`server/README.md`](../server/README.md#step-by-step-setup)
@@ -122,7 +120,7 @@ exists. Same caveat as Android: move it aside to test the published package.
 URL:
 
 ```bash
-git -C /path/to/krdpass-auth-sdk-ios tag v1.6.0
+git -C /path/to/krdpass-auth-sdk-ios tag v1.6.1
 git config --global url."file:///path/to/krdpass-auth-sdk-ios".insteadOf \
   https://github.com/ditkrg/krdpass-auth-sdk-ios.git
 ```

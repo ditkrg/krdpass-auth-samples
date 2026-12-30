@@ -1,14 +1,14 @@
 [versions]
-agp = "9.3.1"
+agp = "9.4.1"
 kotlin = "2.4.10"
 coreKtx = "1.18.0"
 lifecycleRuntimeKtx = "2.11.0"
 activityCompose = "1.13.0"
-composeBom = "2026.06.01"
-coil = "3.5.0"
-okhttp = "5.4.0"
+composeBom = "2026.08.00"
+coil = "3.6.1"
+okhttp = "5.5.0"
 kotlinxCoroutines = "1.11.0"
-krdpassAuth = "1.6.0"
+krdpassAuth = "1.6.1"
 
 [libraries]
 krdpass-auth = { group = "krd.pass", name = "krdpass-auth", version.ref = "krdpassAuth" }

@@ -13,7 +13,7 @@ Reference iOS app for **Sign in with KRDPASS**.
 
 1. Open `demo-krdpass-auth.xcodeproj`.
 2. Resolve packages: `File > Packages > Resolve Package Versions` (pulls
-   `krdpass-auth-sdk-ios` 1.6.0, pinned as an exact version in the project file). If it
+   `krdpass-auth-sdk-ios` 1.6.1, pinned as an exact version in the project file). If it
    fails, `File > Packages > Reset Package Caches`.
 3. Configure run-time variables: `Product > Scheme > Edit Scheme... > Run > Arguments > Environment Variables`:
 
@@ -37,7 +37,7 @@ Reference iOS app for **Sign in with KRDPASS**.
    `CLIENT_SECRET` to whatever token a caller posts. See `../server/README.md`.
 6. Build and run: `Product > Run` (Cmd+R).
 
-`./scripts/sync-secrets.sh` from the repository root does steps 3 and 4 for you, plus the
+`./scripts/sync-secrets.sh --patch-tracked` from the repository root does steps 3 and 4 for you, plus the
 bundle identifier and development team in the project file, from `shared/secrets/.env`.
 
 ### What a working sign-in still needs

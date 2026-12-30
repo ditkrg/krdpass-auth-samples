@@ -303,6 +303,7 @@ cat > "$ROOT_DIR/server/.env" <<EOF_ENV
 HOST=$HOST
 PORT=$PORT
 
+KRD_ENVIRONMENT=$KRD_ENVIRONMENT
 CLIENT_ID=$CLIENT_ID
 CLIENT_SECRET=$CLIENT_SECRET
 RSA_PRIVATE_KEY="$RSA_PRIVATE_KEY"
@@ -377,6 +378,7 @@ storePassword=$ANDROID_KEYSTORE_PASSWORD_FINAL
 keyAlias=$ANDROID_KEYSTORE_ALIAS_FINAL
 keyPassword=$ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD_FINAL
 EOF_ANDROID_KEY
+    chmod 600 "$ROOT_DIR/$android_dir/key.properties"
   done
 else
   info "skipping Android keystore/key.properties generation (target=$TARGET)"
@@ -565,12 +567,13 @@ if [[ "$PATCH_TRACKED_DEMO_FILES" == "true" ]]; then
 
     IOS_SCHEME="$ROOT_DIR/ios/demo-krdpass-auth.xcodeproj/xcshareddata/xcschemes/demo-krdpass-auth.xcscheme"
     if [[ -f "$IOS_SCHEME" ]]; then
-      info "patching iOS scheme env vars (KRD_CLIENT_ID / KRD_BACKEND_URL / KRD_REDIRECT_URI)"
-      CLIENT_ID="$CLIENT_ID" BACKEND_URL="$BACKEND_URL" REDIRECT_URI="$REDIRECT_URI" perl -0777 -i -pe '
-      BEGIN { $c=$ENV{CLIENT_ID}; $b=$ENV{BACKEND_URL}; $r=$ENV{REDIRECT_URI}; }
+      info "patching iOS scheme env vars (KRD_CLIENT_ID / KRD_BACKEND_URL / KRD_REDIRECT_URI / KRD_ENVIRONMENT)"
+      CLIENT_ID="$CLIENT_ID" BACKEND_URL="$BACKEND_URL" REDIRECT_URI="$REDIRECT_URI" KRD_ENVIRONMENT="$KRD_ENVIRONMENT" perl -0777 -i -pe '
+      BEGIN { $c=$ENV{CLIENT_ID}; $b=$ENV{BACKEND_URL}; $r=$ENV{REDIRECT_URI}; $e=$ENV{KRD_ENVIRONMENT}; }
       s{(key\s*=\s*"KRD_CLIENT_ID"\s*\n\s*value\s*=\s*")[^"]*("\s*\n\s*isEnabled)}{$1$c$2}g;
       s{(key\s*=\s*"KRD_BACKEND_URL"\s*\n\s*value\s*=\s*")[^"]*("\s*\n\s*isEnabled)}{$1$b$2}g;
       s{(key\s*=\s*"KRD_REDIRECT_URI"\s*\n\s*value\s*=\s*")[^"]*("\s*\n\s*isEnabled)}{$1$r$2}g;
+      s{(key\s*=\s*"KRD_ENVIRONMENT"\s*\n\s*value\s*=\s*")[^"]*("\s*\n\s*isEnabled)}{$1$e$2}g;
     ' "$IOS_SCHEME"
     fi
   fi

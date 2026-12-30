@@ -1,6 +1,6 @@
 {
   "name": "krdpass-auth-server-reference",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Official KRDPASS Auth Server Reference Implementation (Node.js)",
   "author": "KRDPASS Team <integration@pass.krd>",
   "license": "MIT",

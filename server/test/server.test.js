@@ -10,6 +10,7 @@ const publicJwk = keyPair.publicKey.export({ format: 'jwk' });
 process.env.CLIENT_ID = 'sample-client';
 process.env.CLIENT_SECRET = 'sample-secret';
 process.env.RSA_PRIVATE_KEY = privateKey;
+process.env.KRD_ENVIRONMENT = 'production';
 process.env.ALLOWED_REDIRECT_HOSTS = 'client.example.test';
 // These tests exercise /oauth/token/refresh and /oauth/token/revoke directly,
 // so the opt-in flag that gates them off by default must be on here.
@@ -55,6 +56,8 @@ const startTestServer = async ({
   tamperIdTokenSignature = false,
   discoveryJwksUri = 'https://account.id.krd/keys',
   holdPar = false,
+  parExpiresIn = 300,
+  jwksDown = false,
   postFailure,
 } = {}) => {
   const calls = [];
@@ -69,7 +72,7 @@ const startTestServer = async ({
       if (url.endsWith('/connect/par')) {
         resolveParStarted();
         if (holdPar) await parRelease;
-        return { data: { request_uri: 'urn:ietf:params:oauth:request_uri:sample', expires_in: 300 } };
+        return { data: { request_uri: 'urn:ietf:params:oauth:request_uri:sample', expires_in: parExpiresIn } };
       }
       if (url.endsWith('/connect/token')) {
         const issuedAt = Math.floor(Date.now() / 1000);
@@ -99,6 +102,7 @@ const startTestServer = async ({
           },
         };
       }
+      if (url.endsWith('/connect/revocation')) return { data: undefined };
       throw new Error(`Unexpected CAS POST ${url}`);
     },
     async get(url) {
@@ -107,6 +111,7 @@ const startTestServer = async ({
         return { data: { issuer: 'https://account.id.krd', jwks_uri: discoveryJwksUri } };
       }
       if (url === 'https://account.id.krd/keys') {
+        if (jwksDown) throw new Error('JWKS unreachable');
         return { data: { keys: [{ ...publicJwk, kid: 'test-key', use: 'sig' }] } };
       }
       throw new Error(`Unexpected CAS GET ${url}`);
@@ -433,23 +438,97 @@ test('omits scope entirely when the refresh request carries none', async () => {
   }
 });
 
-// A request with nothing in common with the grant narrows to nothing, and that is
-// what CAS must see. Falling back to the grant here would widen the request instead.
-test('sends an empty scope when the refresh request is disjoint from the grant', async () => {
+test('rejects a refresh whose scope is disjoint from the grant without calling CAS', async () => {
   const fixture = await startTestServer();
   try {
     await createTransaction(fixture.baseUrl);
     assert.equal((await exchangeToken(fixture.baseUrl)).status, 200);
+    const tokenCalls = () => fixture.calls.filter((call) => call.url.endsWith('/connect/token')).length;
+    const before = tokenCalls();
 
     const refresh = await postJson(fixture.baseUrl, '/oauth/token/refresh', {
       refreshToken: refreshTokenValue,
       environment: 'production',
       scope: 'citizen_identity',
     });
-    assert.equal(refresh.status, 200);
+    assert.equal(refresh.status, 400);
+    assert.equal(refresh.body.error, 'invalid_scope');
+    assert.equal(tokenCalls(), before);
+  } finally {
+    await fixture.close();
+  }
+});
 
-    const refreshCall = fixture.calls.filter((call) => call.url.endsWith('/connect/token')).at(-1);
-    assert.equal(refreshCall.body.get('scope'), '');
+test('refuses a request for an environment the server is not configured for', async () => {
+  const fixture = await startTestServer();
+  try {
+    const requests = [
+      ['/oauth/par', { codeChallenge, redirectUri }],
+      ['/oauth/token/refresh', { refreshToken: refreshTokenValue }],
+      ['/oauth/token/revoke', { token: refreshTokenValue }],
+    ];
+    for (const [path, body] of requests) {
+      const response = await postJson(fixture.baseUrl, path, { ...body, environment: 'development' });
+      assert.equal(response.status, 400, path);
+      assert.match(response.body.error_description, /does not match/);
+    }
+    assert.equal(fixture.calls.length, 0);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('revokes the tokens it refuses to deliver', async () => {
+  const fixture = await startTestServer({ idTokenNonce: 'another-transaction' });
+  try {
+    await createTransaction(fixture.baseUrl);
+    assert.equal((await exchangeToken(fixture.baseUrl)).status, 502);
+
+    const revoked = fixture.calls
+      .filter((call) => call.url === 'https://account.id.krd/connect/revocation')
+      .map((call) => [call.body.get('token'), call.body.get('token_type_hint')]);
+    assert.deepEqual(revoked, [[refreshTokenValue, 'refresh_token'], ['access-token', 'access_token']]);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('a JWKS outage does not spend or revoke the refresh token', async () => {
+  const fixture = await startTestServer({ jwksDown: true });
+  try {
+    const refresh = await postJson(fixture.baseUrl, '/oauth/token/refresh', {
+      refreshToken: refreshTokenValue,
+      environment: 'production',
+    });
+    assert.equal(refresh.status, 502);
+    assert.equal(fixture.calls.some((call) => call.method === 'post'), false);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('a rejected refresh response does not revoke the refresh token the caller still holds', async () => {
+  const fixture = await startTestServer({ tamperIdTokenSignature: true });
+  try {
+    const refresh = await postJson(fixture.baseUrl, '/oauth/token/refresh', {
+      refreshToken: refreshTokenValue,
+      environment: 'production',
+    });
+    assert.equal(refresh.status, 502);
+    const revoked = fixture.calls
+      .filter((call) => call.url.endsWith('/connect/revocation'))
+      .map((call) => call.body.get('token'));
+    assert.deepEqual(revoked, ['access-token']);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('reports the transaction lifetime when it is shorter than the request_uri', async () => {
+  const fixture = await startTestServer({ parExpiresIn: 3600 });
+  try {
+    const par = await createTransaction(fixture.baseUrl);
+    assert.equal(par.body.expiresIn, 300);
   } finally {
     await fixture.close();
   }

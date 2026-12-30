@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
 
 // The collection hardcodes the server's own rejection messages. Replaying it
 // here means changing one of those strings breaks CI instead of silently
@@ -10,6 +11,7 @@ process.env.CLIENT_SECRET = 'collection-secret';
 process.env.RSA_PRIVATE_KEY = (await import('node:crypto'))
   .generateKeyPairSync('rsa', { modulusLength: 2048 })
   .privateKey.export({ type: 'pkcs1', format: 'pem' });
+process.env.KRD_ENVIRONMENT = 'development';
 process.env.ALLOWED_REDIRECT_HOSTS = 'your-backend.example.com';
 
 const { createApp } = await import('../server.js');
@@ -24,6 +26,21 @@ const vars = Object.fromEntries(environment.values.map((v) => [v.key, v.value]))
 const resolve = (text) => text.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
 
 const checks = collection.item.find((folder) => folder.name === 'Validation checks').item;
+
+const scriptsIn = (item, trail = []) => {
+  const path = [...trail, item.name];
+  const own = (item.event ?? []).map((event) => [`${path.join(' > ')} (${event.listen})`, event.script.exec.join('\n')]);
+  return [...own, ...(item.item ?? []).flatMap((child) => scriptsIn(child, path))];
+};
+
+test('every script in the collection parses', () => {
+  const scripts = scriptsIn({ ...collection, name: 'collection' });
+  assert.ok(scripts.length > 0);
+  for (const [name, source] of scripts) {
+    // Postman runs scripts inside an async function, so top-level await is legal there.
+    assert.doesNotThrow(() => new vm.Script(`(async () => {\n${source}\n})`), name);
+  }
+});
 
 test('the collection asserts messages this server actually sends', async (t) => {
   assert.ok(checks.length > 0, 'expected validation checks in the collection');

@@ -13,6 +13,7 @@ import {
   casHttp,
   deriveS256Challenge,
   exchangeCodeForTokens,
+  loadVerificationKeys,
   pushAuthorizationRequest,
   refreshTokens,
   revokeToken,
@@ -24,6 +25,7 @@ import {
   BadRequestError,
   CANONICAL_ENV_BY_ALIAS,
   HOST,
+  KRD_ENVIRONMENT,
   MAX_CODE_LENGTH,
   MAX_GRANT_SCOPE_ENTRIES,
   MAX_NONCE_LENGTH,
@@ -90,8 +92,8 @@ const equalsConstantTime = (left, right) => {
 
 // A refresh must never widen a grant. No requested scope means "the grant as
 // issued" (RFC 6749 section 6), so undefined stays omitted upstream. A request
-// disjoint from the known grant narrows to '' and CAS answers invalid_scope;
-// falling back to the grant would return more than the caller asked for.
+// disjoint from the known grant narrows to '', which the route rejects; falling
+// back to the grant would return more than the caller asked for.
 const constrainScope = (requested, granted) => {
   if (!requested) return undefined;
   if (!granted) return requested;
@@ -107,6 +109,9 @@ const resolveAuthServer = (environmentValue, requestedAuthServerUrl) => {
   const authServerUrl = AUTH_SERVER_BY_ENV[normalized];
   if (!authServerUrl) {
     throw new ValidationError('environment must be one of: production, development');
+  }
+  if (normalized !== KRD_ENVIRONMENT) {
+    throw new ValidationError('environment does not match the environment this server is configured for');
   }
   // A caller-supplied authServerUrl that differs from the environment's own
   // would redirect the whole token exchange, so it is refused.
@@ -210,6 +215,22 @@ const rememberGrantedScope = (refreshToken, scope) => {
     grantedScopes.delete(grantedScopes.keys().next().value);
   }
   grantedScopes.set(tokenFingerprint(refreshToken), scope);
+};
+
+// Tokens CAS issued but this server refused to hand over would otherwise stay
+// live with nobody holding them. Not awaited: the caller already has a failure
+// to report, and a slow CAS must not hold that response up. CAS may answer a
+// refresh with the token it was given; the caller still holds that one, so
+// passing it as presentedToken keeps it alive.
+const revokeUndelivered = (casTokens, authServerUrl, presentedToken) => {
+  const targets = [
+    [casTokens.refresh_token, 'refresh_token'],
+    [casTokens.access_token, 'access_token'],
+  ].filter(([token]) => token && token !== presentedToken);
+  for (const [token, tokenTypeHint] of targets) {
+    revokeToken({ token, tokenTypeHint, authServerUrl }, httpClient)
+      .catch((err) => logSafeError('Error revoking an undelivered token:', err));
+  }
 };
 
 const consumeTransaction = (state) => {
@@ -350,7 +371,9 @@ route('POST', '/oauth/par', async (req, res) => {
 
     sendJson(res, 200, {
       requestUri,
-      expiresIn: parResponse.expires_in,
+      // How long the token exchange will still accept this state, which can be
+      // shorter than the request_uri itself.
+      expiresIn: Math.floor(transactionTtlMs / 1000),
       state,
     });
   } catch (err) {
@@ -433,11 +456,16 @@ route('POST', '/oauth/token', async (req, res) => {
 
     // A CAS response is not successful until its ID token is verified against
     // the selected environment's discovery document and transaction nonce.
-    await verifyIdToken({
-      idToken: casTokens.id_token,
-      nonce: storedTransaction.nonce,
-      authServerUrl: storedTransaction.authServerUrl,
-    }, httpClient, caches);
+    try {
+      await verifyIdToken({
+        idToken: casTokens.id_token,
+        nonce: storedTransaction.nonce,
+        authServerUrl: storedTransaction.authServerUrl,
+      }, httpClient, caches);
+    } catch (err) {
+      revokeUndelivered(casTokens, storedTransaction.authServerUrl);
+      throw err;
+    }
 
     rememberGrantedScope(casTokens.refresh_token, casTokens.scope || storedTransaction.scope);
 
@@ -484,6 +512,9 @@ if (process.env.DEMO_UNAUTHENTICATED_TOKEN_ROUTES === 'true') {
 
       const grantedScope = grantedScopes.get(tokenFingerprint(refreshToken));
       const effectiveScope = constrainScope(scope, grantedScope);
+      if (effectiveScope === '') {
+        return sendOAuthError(res, 400, 'invalid_scope', 'scope has nothing in common with the scope granted at sign-in');
+      }
 
       console.log('[REFRESH] request', {
         environment,
@@ -492,13 +523,22 @@ if (process.env.DEMO_UNAUTHENTICATED_TOKEN_ROUTES === 'true') {
         grantIsKnown: Boolean(grantedScope),
       });
 
+      // Before the refresh token is spent: a JWKS outage afterwards would cost
+      // the caller a session it could otherwise have kept by retrying.
+      await loadVerificationKeys(authServerUrl, httpClient, caches);
+
       const casTokens = await refreshTokens({ refreshToken, scope: effectiveScope, authServerUrl }, httpClient);
 
       // A refresh response need not carry an id_token. One that does gets every
       // check the sign-in token gets except the nonce, which has no
       // authorization transaction here to bind to.
       if (casTokens.id_token) {
-        await verifyIdToken({ idToken: casTokens.id_token, authServerUrl }, httpClient, caches);
+        try {
+          await verifyIdToken({ idToken: casTokens.id_token, authServerUrl }, httpClient, caches);
+        } catch (err) {
+          revokeUndelivered(casTokens, authServerUrl, refreshToken);
+          throw err;
+        }
       }
 
       // Refresh tokens rotate, so the grant follows the token that replaces it.
@@ -630,7 +670,7 @@ return server;
 
 // ALLOWED_REDIRECT_HOSTS is required: isAllowedRedirectUri fails closed, so an
 // unset value would look healthy and reject every PAR. Refuse to start instead.
-const REQUIRED = ['CLIENT_ID', 'CLIENT_SECRET', 'RSA_PRIVATE_KEY', 'ALLOWED_REDIRECT_HOSTS'];
+const REQUIRED = ['CLIENT_ID', 'CLIENT_SECRET', 'RSA_PRIVATE_KEY', 'KRD_ENVIRONMENT', 'ALLOWED_REDIRECT_HOSTS'];
 const missing = REQUIRED.filter((key) => !process.env[key]);
 
 // Both sides are decoded filesystem paths. Comparing a URL pathname instead
@@ -640,6 +680,11 @@ if (isDirectExecution) {
   if (missing.length) {
     console.error(`Missing env vars: ${missing.join(', ')}`);
     console.error('Copy .env.example to .env and fill in the values.');
+    process.exit(1);
+  }
+
+  if (!KRD_ENVIRONMENT) {
+    console.error('KRD_ENVIRONMENT must be production or development.');
     process.exit(1);
   }
 

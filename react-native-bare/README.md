@@ -21,12 +21,11 @@ See [`docs/BUILDING.md`](../docs/BUILDING.md#toolchain-pins) for toolchain pins.
 npm install
 ```
 
-   This sample targets React Native SDK `v1.6.0` and Android core `1.6.0`,
+   This sample targets React Native SDK `v1.6.1` and Android core `1.6.1`,
    both installed from the published release.
 
-   No `package-lock.json` or `ios/Podfile.lock` is tracked between releases:
-   both are regenerated and committed at release time, so use `npm install` and
-   `bundle exec pod install` until then.
+   No `package-lock.json` or `ios/Podfile.lock` is committed, so use `npm install`
+   and `bundle exec pod install`, not `npm ci`.
 
 2. Configure demo values. The shared local configuration is the only source of
    demo values; do not copy values from another sample or put a client secret in

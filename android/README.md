@@ -14,7 +14,7 @@ See [`docs/BUILDING.md`](../docs/BUILDING.md#toolchain-pins) for toolchain pins.
 ## Step-by-Step Setup
 
 1. Open this folder in Android Studio (or use Gradle from the CLI). The sample
-   resolves `krd.pass:krdpass-auth:1.6.0` from Maven Central (pinned in
+   resolves `krd.pass:krdpass-auth:1.6.1` from Maven Central (pinned in
    `gradle/libs.versions.toml`). To build against a local SDK clone instead, use
    the Gradle composite-build override in `settings.gradle.kts`.
 
@@ -33,8 +33,8 @@ clientId=your-client-id
 environment=development
 ```
 
-   `environment` must be `development` or `production`; anything else fails the build,
-   as does leaving the `your-...example.com` placeholders in place.
+   `environment` must be `development` or `production`; anything else fails the build.
+   The `your-...example.com` placeholders build, but the app refuses to start with them.
 
 3. For the server-mediated flow, run the reference backend: see `../server`.
 
