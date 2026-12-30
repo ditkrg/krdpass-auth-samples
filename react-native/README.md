@@ -27,8 +27,7 @@ npm install
    This sample targets React Native SDK `v1.6.1` and Android core `1.6.1`,
    both installed from the published release.
 
-   No `package-lock.json` is tracked between releases: the lockfile is
-   regenerated and committed at release time, so use `npm install` until then.
+   No `package-lock.json` is committed, so use `npm install`, not `npm ci`.
 
 2. Configure demo values from template:
 
