@@ -10,9 +10,9 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^2.0.0
-  http: ^1.6.0
-  flutter_dotenv: ^6.0.1
-  url_launcher: ^6.3.2
+  http: ^1.7.0
+  flutter_dotenv: ^6.0.2
+  url_launcher: ^6.3.3
   # KRDPASS Flutter SDK, from the SDK repo's git tag.
   # (Its Android half transitively needs krd.pass:krdpass-auth from Maven Central, no token.)
   krdpass_auth_flutter:
