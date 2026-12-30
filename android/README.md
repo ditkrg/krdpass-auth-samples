@@ -14,7 +14,7 @@ See [`docs/BUILDING.md`](../docs/BUILDING.md#toolchain-pins) for toolchain pins.
 ## Step-by-Step Setup
 
 1. Open this folder in Android Studio (or use Gradle from the CLI). The sample
-   resolves `krd.pass:krdpass-auth:1.6.0` from Maven Central (pinned in
+   resolves `krd.pass:krdpass-auth:1.6.1` from Maven Central (pinned in
    `gradle/libs.versions.toml`). To build against a local SDK clone instead, use
    the Gradle composite-build override in `settings.gradle.kts`.
 

@@ -58,15 +58,13 @@ if you pass `--patch-tracked`; if you do, check `git status` before committing.
 cd android            && ./gradlew :app:assembleDebug
 cd ios                && xcodebuild -project demo-krdpass-auth.xcodeproj -scheme demo-krdpass-auth -destination 'generic/platform=iOS Simulator' build
 cd flutter            && flutter pub get && flutter analyze
-cd react-native       && npm ci && npm run lint && npm run typecheck && npm test
-cd react-native-bare  && npm ci && npm run lint && npm run typecheck && npm test
+cd react-native       && npm install && npm run lint && npm run typecheck && npm test
+cd react-native-bare  && npm install && npm run lint && npm run typecheck && npm test
 cd server             && npm ci && npm test && npm start
 ```
 
-The two React Native samples ship no `package-lock.json` between releases, and the bare
-sample ships no `ios/Podfile.lock`. Both resolve the SDK from a git tag, so a lock is only
-truthful once that tag exists; they are regenerated and committed as part of tagging. Until
-then use `npm install` and `bundle exec pod install` rather than `npm ci`.
+The two React Native samples commit no `package-lock.json`, and the bare sample commits no
+`ios/Podfile.lock`, so use `npm install` and `bundle exec pod install` rather than `npm ci`.
 
 The sample apps' refresh and revoke flows need `DEMO_UNAUTHENTICATED_TOKEN_ROUTES=true` in
 `server/.env` (off by default; see [`server/README.md`](../server/README.md#step-by-step-setup)
@@ -122,7 +120,7 @@ exists. Same caveat as Android: move it aside to test the published package.
 URL:
 
 ```bash
-git -C /path/to/krdpass-auth-sdk-ios tag v1.6.0
+git -C /path/to/krdpass-auth-sdk-ios tag v1.6.1
 git config --global url."file:///path/to/krdpass-auth-sdk-ios".insteadOf \
   https://github.com/ditkrg/krdpass-auth-sdk-ios.git
 ```

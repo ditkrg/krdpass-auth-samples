@@ -17,7 +17,7 @@ Reference Flutter app for **Sign in with KRDPASS**.
 flutter pub get
 ```
 
-   This sample targets Flutter SDK `v1.6.0` and Android core `1.6.0`, both
+   This sample targets Flutter SDK `v1.6.1` and Android core `1.6.1`, both
    resolved from the published release.
 
 2. Create local `.env` from template (required: `pubspec.yaml` bundles `.env` as an asset,

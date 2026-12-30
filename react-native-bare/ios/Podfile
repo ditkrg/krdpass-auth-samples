@@ -19,14 +19,14 @@ target 'KrdpassAuthBare' do
   #
   # A tag is mutable. CocoaPods records only :git and :tag in Podfile.lock's
   # CHECKOUT OPTIONS, and its SPEC CHECKSUMS hash covers the podspec text rather
-  # than the checked-out source, so retagging v1.6.0 at a different commit is
+  # than the checked-out source, so retagging v1.6.1 at a different commit is
   # undetectable here. A production integration should pin the commit as well:
   #
   #   pod 'KrdpassAuth', :git => 'https://github.com/ditkrg/krdpass-auth-sdk-ios.git',
   #                      :commit => '<full 40-character sha>'
   #
   # (:tag and :commit are mutually exclusive; :commit alone is the tamper-evident one.)
-  pod 'KrdpassAuth', :git => 'https://github.com/ditkrg/krdpass-auth-sdk-ios.git', :tag => 'v1.6.0'
+  pod 'KrdpassAuth', :git => 'https://github.com/ditkrg/krdpass-auth-sdk-ios.git', :tag => 'v1.6.1'
 
   config = use_native_modules!
 

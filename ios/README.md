@@ -13,7 +13,7 @@ Reference iOS app for **Sign in with KRDPASS**.
 
 1. Open `demo-krdpass-auth.xcodeproj`.
 2. Resolve packages: `File > Packages > Resolve Package Versions` (pulls
-   `krdpass-auth-sdk-ios` 1.6.0, pinned as an exact version in the project file). If it
+   `krdpass-auth-sdk-ios` 1.6.1, pinned as an exact version in the project file). If it
    fails, `File > Packages > Reset Package Caches`.
 3. Configure run-time variables: `Product > Scheme > Edit Scheme... > Run > Arguments > Environment Variables`:
 

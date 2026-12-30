@@ -24,7 +24,7 @@ See [`docs/BUILDING.md`](../docs/BUILDING.md#toolchain-pins) for toolchain pins.
 npm install
 ```
 
-   This sample targets React Native SDK `v1.6.0` and Android core `1.6.0`,
+   This sample targets React Native SDK `v1.6.1` and Android core `1.6.1`,
    both installed from the published release.
 
    No `package-lock.json` is tracked between releases: the lockfile is

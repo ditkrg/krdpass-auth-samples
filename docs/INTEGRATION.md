@@ -81,10 +81,10 @@ Each SDK README has the platform steps. The coordinates:
 
 | Platform | Installed as |
 | --- | --- |
-| [Android](https://github.com/ditkrg/krdpass-auth-sdk-android) | Maven Central `krd.pass:krdpass-auth:1.6.0` |
-| [iOS](https://github.com/ditkrg/krdpass-auth-sdk-ios) | SwiftPM or CocoaPods, git tag `v1.6.0` |
-| [Flutter](https://github.com/ditkrg/krdpass-auth-sdk-flutter) | pubspec git dependency, `ref: v1.6.0` |
-| [React Native](https://github.com/ditkrg/krdpass-auth-sdk-react-native) | npm git dependency, `#v1.6.0` |
+| [Android](https://github.com/ditkrg/krdpass-auth-sdk-android) | Maven Central `krd.pass:krdpass-auth:1.6.1` |
+| [iOS](https://github.com/ditkrg/krdpass-auth-sdk-ios) | SwiftPM or CocoaPods, git tag `v1.6.1` |
+| [Flutter](https://github.com/ditkrg/krdpass-auth-sdk-flutter) | pubspec git dependency, `ref: v1.6.1` |
+| [React Native](https://github.com/ditkrg/krdpass-auth-sdk-react-native) | npm git dependency, `#v1.6.1` |
 
 Every sample here depends on a published tag, so a clean clone installs with no local
 checkout.

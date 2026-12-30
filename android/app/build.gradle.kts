@@ -69,7 +69,7 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 1
-        versionName = "1.6.0"
+        versionName = "1.6.1"
 
         buildConfigField("String", "BACKEND_URL", "\"$backendUrlValue\"")
         buildConfigField("String", "REDIRECT_URI", "\"$redirectUriValue\"")

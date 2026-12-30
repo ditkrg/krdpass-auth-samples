@@ -1,6 +1,6 @@
 {
   "name": "krdpass-auth-react-native-sample",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -21,7 +21,7 @@
     "expo-splash-screen": "~57.0.7",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.2",
-    "krdpass-auth-react-native": "git+https://github.com/ditkrg/krdpass-auth-sdk-react-native.git#v1.6.0",
+    "krdpass-auth-react-native": "git+https://github.com/ditkrg/krdpass-auth-sdk-react-native.git#v1.6.1",
     "react": "19.2.3",
     "react-native": "0.86.3",
     "react-native-get-random-values": "~1.11.0",
@@ -52,7 +52,7 @@
   },
   "private": true,
   "allowScripts": {
-    "git+https://github.com/ditkrg/krdpass-auth-sdk-react-native.git#v1.6.0": true,
+    "git+https://github.com/ditkrg/krdpass-auth-sdk-react-native.git#v1.6.1": true,
     "fsevents@2.3.3": true,
     "unrs-resolver@1.12.2": true
   },
