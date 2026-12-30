@@ -62,7 +62,9 @@ require(environmentValue in setOf("development", "production")) {
 
 android {
     namespace = "krd.pass.auth.demo"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "krd.pass.auth.demo"
