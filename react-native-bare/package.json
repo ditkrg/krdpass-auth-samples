@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@react-native-vector-icons/material-icons": "13.1.2",
-    "krdpass-auth-react-native": "git+https://github.com/ditkrg/krdpass-auth-sdk-react-native.git#v1.6.1",
+    "krdpass-auth-react-native": "git+https://github.com/ditkrg/krdpass-auth-sdk-react-native.git#v1.6.0",
     "react": "19.2.3",
     "react-native": "0.86.3",
     "react-native-config": "^1.6.1",
