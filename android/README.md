@@ -33,8 +33,8 @@ clientId=your-client-id
 environment=development
 ```
 
-   `environment` must be `development` or `production`; anything else fails the build,
-   as does leaving the `your-...example.com` placeholders in place.
+   `environment` must be `development` or `production`; anything else fails the build.
+   The `your-...example.com` placeholders build, but the app refuses to start with them.
 
 3. For the server-mediated flow, run the reference backend: see `../server`.
 

@@ -93,6 +93,9 @@ config.properties
 *.keystore
 **/private-key.pem
 **/private-key.key
+shared/secrets/*
+!shared/secrets/README.md
+!shared/secrets/.env.example
 
 # Node
 node_modules/

@@ -34,8 +34,9 @@ authentication to unlock the key (`setUserAuthenticationRequired` on the
 
 Use the Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
 
-The `ThisDeviceOnly` suffix is the part that matters: it excludes the item from
-iCloud Keychain sync, so a compromised Apple ID does not yield the token. Do not
+The `ThisDeviceOnly` suffix keeps the item on this device: it never moves to another
+one through a backup or iCloud Keychain. Leave `kSecAttrSynchronizable` unset too, since
+that attribute is what turns iCloud Keychain sync on. Do not
 use `kSecAttrAccessibleAlways` or any accessibility class without the
 `ThisDeviceOnly` suffix.
 
@@ -49,8 +50,9 @@ const storage = FlutterSecureStorage(
 );
 ```
 
-`first_unlock_this_device` is the part you have to ask for. Without it the iOS
-item syncs to iCloud Keychain and the refresh token leaves the device.
+`first_unlock_this_device` is the part you have to ask for. Without it the item can
+move to another device through an encrypted backup. Leave `synchronizable` at its
+default of `false`, which keeps it out of iCloud Keychain.
 
 The Android side needs no options as of `flutter_secure_storage` 10.x: the
 default `AndroidOptions()` wraps the key with
