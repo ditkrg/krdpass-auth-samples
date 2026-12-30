@@ -24,6 +24,10 @@ class AuthViewModel extends ChangeNotifier {
   ActionMessage? _actionMessage;
   Timer? _actionMessageTimer;
 
+  // Bumped on every sign-out. A request that finishes under a newer number belongs to a
+  // session that is gone, and storing its result would sign the user back in.
+  int _session = 0;
+
   bool _signingIn = false;
   bool _loadingUserInfo = false;
   bool _busy = false;
@@ -164,20 +168,26 @@ class AuthViewModel extends ChangeNotifier {
 
   Future<void> fetchUserInfo() async {
     if (_loadingUserInfo || _tokens == null) return;
+    final session = _session;
     _loadingUserInfo = true;
     notifyListeners();
     try {
       // Goes through _validAccessToken() rather than tokens.accessToken, so
       // expiry is handled where the token is used.
-      _userInfo = await KrdpassAuth.instance.getUserInfo(
+      final info = await KrdpassAuth.instance.getUserInfo(
         accessToken: await _validAccessToken(),
       );
+      if (session != _session) return;
+      _userInfo = info;
       _showStatus(const ActionMessage.ok('User info synced'));
     } catch (e) {
+      if (session != _session) return;
       _showStatus(ActionMessage.failed('Sync failed: ${_describe(e)}'));
     } finally {
-      _loadingUserInfo = false;
-      notifyListeners();
+      if (session == _session) {
+        _loadingUserInfo = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -193,9 +203,24 @@ class AuthViewModel extends ChangeNotifier {
     if (refreshToken == null) {
       throw StateError('Session expired. Sign in again.');
     }
-    final refreshed = await _refreshedTokens(current, refreshToken);
-    _tokens = refreshed;
+    final refreshed = await _refreshSession(current, refreshToken);
     return refreshed.accessToken;
+  }
+
+  /// Refresh and store the result, unless the user signed out meanwhile. Then the
+  /// new tokens are revoked: sign-out only revoked the ones they replaced.
+  Future<KrdpassTokenResult> _refreshSession(
+    KrdpassTokenResult current,
+    String refreshToken,
+  ) async {
+    final session = _session;
+    final useServerMode = _useServerMode;
+    final refreshed = await _refreshedTokens(current, refreshToken);
+    if (session != _session) {
+      _revokeSessionTokens(refreshed, useServerMode).ignore();
+      throw StateError('Signed out.');
+    }
+    return _tokens = refreshed;
   }
 
   /// Exchange a refresh token for a new token set, via the backend or the SDK.
@@ -226,12 +251,14 @@ class AuthViewModel extends ChangeNotifier {
       _showStatus(const ActionMessage.failed('No refresh token available'));
       return;
     }
+    final session = _session;
     _busy = true;
     notifyListeners();
     try {
-      _tokens = await _refreshedTokens(current, refreshToken);
+      await _refreshSession(current, refreshToken);
       _showStatus(const ActionMessage.ok('Tokens refreshed'));
     } catch (e) {
+      if (session != _session) return;
       _showStatus(ActionMessage.failed('Refresh failed: ${_describe(e)}'));
     } finally {
       _busy = false;
@@ -246,13 +273,16 @@ class AuthViewModel extends ChangeNotifier {
       _showStatus(const ActionMessage.failed('No token to revoke'));
       return;
     }
+    final session = _session;
     _busy = true;
     notifyListeners();
     try {
       await _revokeSessionTokens(current, _useServerMode);
+      if (session != _session) return;
       _clearSession();
       _showStatus(const ActionMessage.ok('Tokens revoked, signed out'));
     } catch (e) {
+      if (session != _session) return;
       _showStatus(ActionMessage.failed('Revoke failed: ${_describe(e)}'));
     } finally {
       _busy = false;
@@ -327,6 +357,7 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   void _clearSession() {
+    _session++;
     _tokens = null;
     _userInfo = null;
     _error = null;

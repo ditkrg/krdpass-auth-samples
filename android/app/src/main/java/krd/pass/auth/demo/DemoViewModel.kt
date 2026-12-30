@@ -96,6 +96,13 @@ class DemoViewModel : ViewModel() {
     private var actionMessageJob: Job? = null
 
     /**
+     * Bumped on every sign-out, and only touched on the main thread. A request that finishes
+     * under a newer number belongs to a session that is gone, and storing its result would
+     * sign the user back in.
+     */
+    private var session = 0
+
+    /**
      * Show a transient status line that clears itself after 3s. The pending
      * clear is cancelled on every new message, so a newer one is never wiped
      * early by an earlier call's timer.
@@ -208,17 +215,20 @@ class DemoViewModel : ViewModel() {
 
     fun fetchUserInfo() {
         if (_uiState.value.loadingUserInfo) return
+        val startedIn = session
         _uiState.update { it.copy(loadingUserInfo = true) }
         viewModelScope.launch {
             try {
                 // Goes through validAccessToken() rather than tokens.accessToken,
                 // so expiry is handled where the token is used.
                 val info = KrdpassAuth.getUserInfo(validAccessToken())
+                if (startedIn != session) return@launch
                 _uiState.update { it.copy(loadingUserInfo = false, userInfo = info) }
                 showStatus(ActionMessage(true, "User info synced"))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (startedIn != session) return@launch
                 _uiState.update { it.copy(loadingUserInfo = false) }
                 showStatus(ActionMessage(false, "Sync failed: ${e.message}"))
             }
@@ -235,9 +245,26 @@ class DemoViewModel : ViewModel() {
         if (!current.isExpired()) return current.accessToken
         // No offline_access scope means there is nothing to refresh with: sign in again.
         val refreshToken = current.refreshToken ?: error("Session expired. Sign in again.")
+        return refreshSession(current, refreshToken).accessToken
+    }
+
+    /**
+     * Refresh and store the result, unless the user signed out meanwhile. Then the new tokens
+     * are revoked: sign-out only revoked the ones they replaced.
+     */
+    private suspend fun refreshSession(
+        current: KrdpassTokenResult,
+        refreshToken: String,
+    ): KrdpassTokenResult {
+        val startedIn = session
+        val serverMode = _uiState.value.useServerMode
         val refreshed = refreshedTokens(current, refreshToken)
+        if (startedIn != session) {
+            revokeInBackground(refreshed, serverMode)
+            error("Signed out.")
+        }
         _uiState.update { it.copy(tokens = refreshed) }
-        return refreshed.accessToken
+        return refreshed
     }
 
     /**
@@ -270,16 +297,18 @@ class DemoViewModel : ViewModel() {
             showStatus(ActionMessage(false, "No refresh token available"))
             return
         }
+        val startedIn = session
         _uiState.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
-                val newTokens = refreshedTokens(current, refreshToken)
-                _uiState.update { it.copy(busy = false, tokens = newTokens) }
+                refreshSession(current, refreshToken)
+                _uiState.update { it.copy(busy = false) }
                 showStatus(ActionMessage(true, "Tokens refreshed"))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(busy = false) }
+                if (startedIn != session) return@launch
                 showStatus(ActionMessage(false, "Refresh failed: ${e.message}"))
             }
         }
@@ -293,16 +322,23 @@ class DemoViewModel : ViewModel() {
             return
         }
         val serverMode = _uiState.value.useServerMode
+        val startedIn = session
         _uiState.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
                 revokeSessionTokens(tokens, serverMode)
-                _uiState.update { it.copy(busy = false, tokens = null, userInfo = null) }
+                if (startedIn != session) {
+                    _uiState.update { it.copy(busy = false) }
+                    return@launch
+                }
+                session++
+                _uiState.update { it.copy(busy = false, loadingUserInfo = false, tokens = null, userInfo = null) }
                 showStatus(ActionMessage(true, "Tokens revoked, signed out"))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(busy = false) }
+                if (startedIn != session) return@launch
                 showStatus(ActionMessage(false, "Revoke failed: ${e.message}"))
             }
         }
@@ -357,10 +393,21 @@ class DemoViewModel : ViewModel() {
         val tokens = _uiState.value.tokens
         val serverMode = _uiState.value.useServerMode
         actionMessageJob?.cancel()
+        session++
         _uiState.update {
-            it.copy(tokens = null, userInfo = null, error = null, installUrl = null, actionMessage = null)
+            it.copy(
+                loadingUserInfo = false,
+                tokens = null,
+                userInfo = null,
+                error = null,
+                installUrl = null,
+                actionMessage = null,
+            )
         }
-        if (tokens == null) return
+        if (tokens != null) revokeInBackground(tokens, serverMode)
+    }
+
+    private fun revokeInBackground(tokens: KrdpassTokenResult, serverMode: Boolean) {
         viewModelScope.launch {
             try {
                 revokeSessionTokens(tokens, serverMode)

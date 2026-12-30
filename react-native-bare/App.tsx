@@ -68,6 +68,9 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [installUrl, setInstallUrl] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<ActionMessage | null>(null);
+  // Bumped on every sign-out. A request that finishes under a newer number belongs to a
+  // session that is gone, and storing its result would sign the user back in.
+  const sessionRef = useRef(0);
   const messageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -98,10 +101,14 @@ export default function App() {
       return;
     }
 
+    const session = sessionRef.current;
     setIsLoadingAction(true);
     try {
       await action();
     } catch (caught) {
+      if (session !== sessionRef.current) {
+        return;
+      }
       onError(messageFor(caught), caught);
     } finally {
       setIsLoadingAction(false);
@@ -201,6 +208,23 @@ export default function App() {
       : KrdpassAuth.refreshTokens({ refreshToken, scope: tokens?.scope });
 
   /**
+   * Refresh and store the result, unless the user signed out meanwhile. Then the
+   * new tokens are revoked: sign-out only revoked the ones they replaced.
+   */
+  const refreshSession = async (
+    refreshToken: string,
+  ): Promise<KrdpassTokenResult> => {
+    const session = sessionRef.current;
+    const refreshed = await exchangeRefreshToken(refreshToken);
+    if (session !== sessionRef.current) {
+      revokeSessionTokens(refreshed).catch(() => {});
+      throw new Error('Signed out.');
+    }
+    setTokens(refreshed);
+    return refreshed;
+  };
+
+  /**
    * The access token to send with the next API call, refreshed first if it has
    * expired. Expiry is handled here, where the token is used, not by a button
    * the user has to remember to press; `isExpired()` allows 60s of clock skew.
@@ -215,8 +239,7 @@ export default function App() {
       // No offline_access scope, so there is nothing to refresh with.
       throw new Error('Session expired. Sign in again.');
     }
-    const refreshed = await exchangeRefreshToken(current.refreshToken);
-    setTokens(refreshed);
+    const refreshed = await refreshSession(current.refreshToken);
     return refreshed.accessToken;
   };
 
@@ -225,15 +248,25 @@ export default function App() {
       return;
     }
 
+    const session = sessionRef.current;
     setIsLoadingUserInfo(true);
     try {
       const accessToken = await validAccessToken(tokens);
-      setUserInfo(await KrdpassAuth.getUserInfo({ accessToken }));
+      const result = await KrdpassAuth.getUserInfo({ accessToken });
+      if (session !== sessionRef.current) {
+        return;
+      }
+      setUserInfo(result);
       showOk('User info synced');
     } catch (caught) {
+      if (session !== sessionRef.current) {
+        return;
+      }
       showError(`Sync failed: ${messageFor(caught)}`);
     } finally {
-      setIsLoadingUserInfo(false);
+      if (session === sessionRef.current) {
+        setIsLoadingUserInfo(false);
+      }
     }
   };
 
@@ -245,7 +278,7 @@ export default function App() {
           return;
         }
 
-        setTokens(await exchangeRefreshToken(tokens.refreshToken));
+        await refreshSession(tokens.refreshToken);
         showOk('Tokens refreshed');
       },
       message => showError(`Refresh failed: ${message}`),
@@ -293,6 +326,8 @@ export default function App() {
   };
 
   const clearSession = () => {
+    sessionRef.current += 1;
+    setIsLoadingUserInfo(false);
     setTokens(null);
     setUserInfo(null);
     setError(null);
@@ -308,7 +343,11 @@ export default function App() {
           return;
         }
 
+        const session = sessionRef.current;
         await revokeSessionTokens(tokens);
+        if (session !== sessionRef.current) {
+          return;
+        }
         clearSession();
         // After clearSession, which resets the status line as part of the wipe.
         showOk('Tokens revoked, signed out');

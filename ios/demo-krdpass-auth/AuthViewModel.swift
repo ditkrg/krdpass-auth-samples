@@ -7,6 +7,10 @@ import KrdpassAuth
 final class AuthViewModel {
     // MARK: - State
 
+    /// Bumped on every sign-out. A request that finishes under a newer number belongs to
+    /// a session that is gone, and storing its result would sign the user back in.
+    private var session = 0
+
     var isSigningIn = false
 
     var isLoadingUserInfo = false
@@ -177,16 +181,17 @@ final class AuthViewModel {
     // MARK: - Logout
 
     func logout() async {
-        let session = tokens
+        let current = tokens
         clearSession()
-        guard let session else { return }
+        guard let current else { return }
         // Best effort: the local session is already gone and there is no screen left to
         // retry from, so never block sign-out on the network.
-        try? await revokeSessionTokens(session)
+        try? await revokeSessionTokens(current)
     }
 
     /// Drop local state only. Callers that also need the grant revoked use `logout()`.
     private func clearSession() {
+        session += 1
         tokens = nil
         userInfo = nil
         errorMessage = nil
@@ -197,11 +202,11 @@ final class AuthViewModel {
     /// Revoke the refresh token first, then the access token. Order matters:
     /// the refresh token is what mints new access tokens, and revoking only the
     /// access token leaves the grant alive server-side.
-    private func revokeSessionTokens(_ session: KrdpassTokenResult) async throws {
+    private func revokeSessionTokens(_ current: KrdpassTokenResult) async throws {
         var targets: [(String, String)] = []
-        if let refreshToken = session.refreshToken { targets.append((refreshToken, "refresh_token")) }
+        if let refreshToken = current.refreshToken { targets.append((refreshToken, "refresh_token")) }
         // An empty token would 400 at the server's own validation.
-        if !session.accessToken.isEmpty { targets.append((session.accessToken, "access_token")) }
+        if !current.accessToken.isEmpty { targets.append((current.accessToken, "access_token")) }
 
         for (token, hint) in targets {
             if useServerMode {
@@ -220,6 +225,7 @@ final class AuthViewModel {
 
     func fetchUserInfo() async {
         guard tokens != nil, !isLoadingUserInfo else { return }
+        let startedIn = session
 
         isLoadingUserInfo = true
 
@@ -228,10 +234,12 @@ final class AuthViewModel {
             // so expiry is handled where the token is used.
             let accessToken = try await validAccessToken()
             let info = try await krdpassAuth.getUserInfo(accessToken: accessToken)
+            guard startedIn == session else { return }
             self.userInfo = info
             flashMessage(.ok("User info synced"))
             self.isLoadingUserInfo = false
         } catch {
+            guard startedIn == session else { return }
             flashMessage(.failed("Sync failed: \(error.localizedDescription)"))
             self.isLoadingUserInfo = false
         }
@@ -249,9 +257,24 @@ final class AuthViewModel {
             // No offline_access scope, so there is nothing to refresh with. Sign in again.
             throw SignInError(message: "Session expired. Sign in again.")
         }
-        let refreshed = try await refreshedTokens(using: refreshToken, scope: current.scope)
-        self.tokens = refreshed
-        return refreshed.accessToken
+        return try await refreshSession(using: refreshToken, scope: current.scope).accessToken
+    }
+
+    /// Refresh and store the result, unless the user signed out meanwhile. Then the new
+    /// tokens are revoked: sign-out only revoked the ones they replaced.
+    @discardableResult
+    private func refreshSession(
+        using refreshToken: String,
+        scope: String?
+    ) async throws -> KrdpassTokenResult {
+        let startedIn = session
+        let refreshed = try await refreshedTokens(using: refreshToken, scope: scope)
+        guard startedIn == session else {
+            Task { try? await revokeSessionTokens(refreshed) }
+            throw SignInError(message: "Signed out.")
+        }
+        tokens = refreshed
+        return refreshed
     }
 
     /// Exchange a refresh token for a new token set, via the backend or the SDK.
@@ -363,31 +386,39 @@ final class AuthViewModel {
             flashMessage(.failed("No refresh token available"))
             return
         }
+        let startedIn = session
         isBusy = true
         actionMessage = nil
         do {
-            self.tokens = try await refreshedTokens(using: token, scope: current.scope)
+            try await refreshSession(using: token, scope: current.scope)
             flashMessage(.ok("Tokens refreshed"))
         } catch {
-            flashMessage(.failed("Refresh failed: \(error.localizedDescription)"))
+            if startedIn == session {
+                flashMessage(.failed("Refresh failed: \(error.localizedDescription)"))
+            }
         }
         isBusy = false
     }
 
     func revokeToken() async {
         guard !isBusy else { return }
-        guard let session = tokens else {
+        guard let current = tokens else {
             flashMessage(.failed("No token to revoke"))
             return
         }
+        let startedIn = session
         isBusy = true
         actionMessage = nil
         do {
-            try await revokeSessionTokens(session)
-            clearSession()
-            flashMessage(.ok("Tokens revoked, signed out"))
+            try await revokeSessionTokens(current)
+            if startedIn == session {
+                clearSession()
+                flashMessage(.ok("Tokens revoked, signed out"))
+            }
         } catch {
-            flashMessage(.failed("Revoke failed: \(error.localizedDescription)"))
+            if startedIn == session {
+                flashMessage(.failed("Revoke failed: \(error.localizedDescription)"))
+            }
         }
         isBusy = false
     }
